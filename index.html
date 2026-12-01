@@ -7,7 +7,6 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>جرد المخزون</title>
-<link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAChElEQVR4nO3c0WkCQRRAUQ32oYXFGrQUe7AxS8lfkGCM5DK7up7zmY/JOlycYeG53h4+V/BfH3M/AK9NQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBINnM/wFu7nM5D198d90PXX00W0AJ2ipscYSQCIhl7hI0+ubjvev8HnfK+gUgERCIgEu+B5jTiXjLxvXOegLy2WQxHGImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREMmLjTb/mNv9nnC9M897cwr2wfnfR9af5Xmex9iAnvADL97Ee+4IIxEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREshm39OV0vvn33XE/7p++uen3fL09fA5aWkDTm37PHWEkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkA0eb+dNvg6QvZIaARuyacem5OMJIBEQiIJKBd6Dre8kCbouvaIKroW8gEgGReA80pwW8fRj4E3e8A0cYiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIJIvn409Gw+prrkAAAAASUVORK5CYII=">
 <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAAChElEQVR4nO3c0WkCQRRAUQ32oYXFGrQUe7AxS8lfkGCM5DK7up7zmY/JOlycYeG53h4+V/BfH3M/AK9NQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBINnM/wFu7nM5D198d90PXX00W0AJ2ipscYSQCIhl7hI0+ubjvev8HnfK+gUgERCIgEu+B5jTiXjLxvXOegLy2WQxHGImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREMmLjTb/mNv9nnC9M897cwr2wfnfR9af5Xmex9iAnvADL97Ee+4IIxEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkAiIREImASAREshm39OV0vvn33XE/7p++uen3fL09fA5aWkDTm37PHWEkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIBIBkQiIREAkA0eb+dNvg6QvZIaARuyacem5OMJIBEQiIJKBd6Dre8kCbouvaIKroW8gEgGReA80pwW8fRj4E3e8A0cYiYBIBEQiIBIBkQiIREAkAiIREImASAREIiASAZEIiERAJAIiERCJgEgERCIgEgGRCIhEQCQCIhEQiYBIBEQiIJIvn409Gw+prrkAAAAASUVORK5CYII=">
 <style>
@@ -91,6 +90,11 @@ td,th{padding-inline:4px}
 #qOk{font-size:18px;font-weight:700}
 .cnt.tap{cursor:pointer;text-decoration:underline dotted}
 .menu button.primary{background:var(--g);color:#fff;border:0;padding:14px;font-size:16px}
+
+tr.pin td{background:#fff7d6}
+tr.pin td:first-child{box-shadow:inset -4px 0 0 var(--g)}
+tr.pin.flash td{animation:pf 2.2s}
+@keyframes pf{0%,30%{background:#fde68a}100%{background:#fff7d6}}
 
 </style>
 </head>
@@ -12763,20 +12767,27 @@ var qrcode = function() {
     if (query) { var q = query.toLowerCase(); if ((it.sku + ' ' + it.name).toLowerCase().indexOf(q) < 0) return false; }
     return true;
   }
+  var pinned = null;
+  function rowHtml(it, cls) {
+    var s = status(it);
+    return '<tr data-sku="' + esc(it.sku) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' +
+      '<td><div class="sku">' + esc(it.sku) + '</div><div class="nm">' + esc(it.name) + '</div></td>' +
+      '<td class="num">' + it.exp + '</td>' +
+      '<td class="num cnt tap" data-act="edit">' + it.cnt + '</td>' +
+      '<td class="num"><span class="badge b-' + s.k + '">' + s.t + '</span></td>' +
+      '<td><button class="plus" data-act="inc" aria-label="زيادة واحد">+1</button>' +
+      '<button class="minus" data-act="dec">−1</button></td></tr>';
+  }
   function render(flashSku) {
     var rows = $('rows'), html = '', shown = 0;
+    var pin = pinned ? findItem(pinned) : null;
+    if (pin && passes(pin)) { html += rowHtml(pin, 'pin flash'); shown++; } else pin = null;
     state.items.forEach(function (it) {
       if (!passes(it)) return;
+      if (it === pin) return;
       shown++;
       if (shown > 200) return;
-      var s = status(it);
-      html += '<tr data-sku="' + esc(it.sku) + '"' + (it.sku === flashSku ? ' class="flash"' : '') + '>' +
-        '<td><div class="sku">' + esc(it.sku) + '</div><div class="nm">' + esc(it.name) + '</div></td>' +
-        '<td class="num">' + it.exp + '</td>' +
-        '<td class="num cnt tap" data-act="edit">' + it.cnt + '</td>' +
-        '<td class="num"><span class="badge b-' + s.k + '">' + s.t + '</span></td>' +
-        '<td><button class="plus" data-act="inc" aria-label="زيادة واحد">+1</button>' +
-        '<button class="minus" data-act="dec">−1</button></td></tr>';
+      html += rowHtml(it, it.sku === flashSku ? 'flash' : '');
     });
     rows.innerHTML = html;
     $('more').hidden = shown <= 200; $('more').textContent = 'بيعرض أول 200 من ' + shown + '. استخدم البحث أو المسح للوصول لباقي الأصناف.';
@@ -12786,6 +12797,18 @@ var qrcode = function() {
     $('summary').innerHTML = '<span>المتوقع ' + te + '</span><span>المعدود ' + tc + '</span><span>ناقص ' + sh + '</span><span>زيادة ' + ov + '</span><span>مطابق ' + ok + '</span>';
     $('demoTag').hidden = !state.sample;
   }
+  // Jump to an item: clear search/filter, show it first (even if it is beyond the first 200), highlight it, scroll to it.
+  function reveal(sku) {
+    pinned = sku; query = ''; filter = 'all'; $('search').value = '';
+    Array.prototype.forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x.getAttribute('data-f') === 'all'); });
+    render(); scrollToPinned();
+  }
+  function scrollToPinned() {
+    var r = document.querySelector('#rows tr.pin'); if (!r) return;
+    var top = r.getBoundingClientRect().top + window.pageYOffset - (document.querySelector('.top').offsetHeight + 8);
+    window.scrollTo(0, Math.max(0, top));
+  }
+  window.__reveal = reveal;
   function findItem(sku) { for (var i = 0; i < state.items.length; i++) if (state.items[i].sku === sku) return state.items[i]; return null; }
   function bump(sku, n) {
     var it = findItem(sku); if (!it) return null;
@@ -12812,10 +12835,10 @@ var qrcode = function() {
     var sku = b.closest('tr').getAttribute('data-sku');
     bump(sku, b.getAttribute('data-act') === 'inc' ? 1 : -1);
   });
-  $('search').addEventListener('input', function (e) { query = e.target.value.trim(); render(); });
+  $('search').addEventListener('input', function (e) { query = e.target.value.trim(); pinned = null; render(); });
   $('tabs').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
-    filter = b.getAttribute('data-f');
+    filter = b.getAttribute('data-f'); pinned = null;
     Array.prototype.forEach.call($('tabs').children, function (x) { x.classList.toggle('on', x === b); });
     render();
   });
@@ -12853,6 +12876,7 @@ var qrcode = function() {
     if (!logic.hit(text, now)) return;           // same label still in view: ignore
     try { refThumb = grab(); } catch (e) {}
     var it = match(text);
+    if (it) reveal(it.sku);
     if (it && mode === 'qty') {
       beep('ok'); frameFlash('ok'); pendingUnknown = null; lastScanned = text;
       openQty(it, true); return;
@@ -12905,6 +12929,7 @@ var qrcode = function() {
     running = false;
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null; video.srcObject = null; $('scanner').hidden = true; $('torchBtn').hidden = true;
+    setTimeout(scrollToPinned, 50);
   }
   async function tick(ts) {
     if (!running) return;
@@ -12954,7 +12979,7 @@ var qrcode = function() {
     var code = pendingUnknown; if (!code) return closeUnknown();
     var sku = code.trim().slice(0, 60);
     if (!findItem(sku)) state.items.push({ sku: sku, name: $('unkName').value.trim() || 'صنف جديد', exp: parseInt($('unkExp').value, 10) || 0, cnt: 1 });
-    state.sample = false; save(); render(sku); pendingUnknown = null; closeUnknown();
+    state.sample = false; save(); reveal(sku); pendingUnknown = null; closeUnknown();
     $('scanLast').textContent = 'اتضاف ' + sku + ' وعدّ 1';
   });
 
@@ -13039,7 +13064,7 @@ var qrcode = function() {
       seen[p[0]] = 1; items.push({ sku: p[0], name: p[1] || p[0], exp: parseInt(p[2], 10) || 0, cnt: 0 });
     });
     if (!items.length) { toast('مفيش أسطر صالحة'); return; }
-    state = { sample: false, items: items }; save(); render(); $('importDlg').close(); toast('اتستورد ' + items.length + ' صنف');
+    state = { sample: false, items: items }; pinned = null; save(); render(); $('importDlg').close(); toast('اتستورد ' + items.length + ' صنف');
   });
   $('mExport').addEventListener('click', function () {
     var csv = 'SKU,الاسم,المتوقع,المعدود,الفرق\n' + state.items.map(function (i) { return [i.sku, '"' + i.name.replace(/"/g, '""') + '"', i.exp, i.cnt, i.cnt - i.exp].join(','); }).join('\n');
@@ -13068,8 +13093,6 @@ var qrcode = function() {
 })();
 
 ;
-
-if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
 </script>
 </body>
 </html>
