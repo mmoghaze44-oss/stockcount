@@ -12722,8 +12722,8 @@ var qrcode = function() {
   var state = load();
   var MODEKEY = 'stockapp.mode', ACTKEY = 'stockapp.qtyact';
   var mode = null, qtyAct = 'add';
-  try { mode = localStorage.getItem(MODEKEY); qtyAct = localStorage.getItem(ACTKEY) || 'add'; } catch (e) {}
-  if (mode !== 'auto' && mode !== 'qty') mode = null;
+  try { qtyAct = localStorage.getItem(ACTKEY) || 'add'; } catch (e) {}
+  // the mode is NOT remembered: the app asks at the start of every session
   var filter = 'all', query = '';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -12959,7 +12959,7 @@ var qrcode = function() {
 
   // ---- modes
   function setMode(m, silent) {
-    mode = m; try { localStorage.setItem(MODEKEY, m); } catch (e) {}
+    mode = m;
     Array.prototype.forEach.call($('modebar').children, function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
     $('modeToggle').textContent = m === 'auto' ? '⚡ تلقائي · غيّر' : '🔢 كمية · غيّر';
     if (running) setMsg(m === 'auto' ? 'وجّه الكاميرا على الملصق (كل مسح +1)' : 'وجّه الكاميرا على الملصق ثم اكتب الكمية');
@@ -13056,7 +13056,13 @@ var qrcode = function() {
 
   render();
   window.__setMode = setMode;
-  if (mode) setMode(mode, true); else { $('modeDlg').showModal(); }
+  function askMode() { if (!$('modeDlg').open) { if ($('qtyDlg').open) return; $('modeDlg').showModal(); } }
+  askMode();
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt > 120000) { hiddenAt = 0; askMode(); }
+  });
   
 })();
 
