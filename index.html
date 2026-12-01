@@ -96,6 +96,9 @@ tr.pin td:first-child{box-shadow:inset -4px 0 0 var(--g)}
 tr.pin.flash td{animation:pf 2.2s}
 @keyframes pf{0%,30%{background:#fde68a}100%{background:#fff7d6}}
 
+#eVal{width:100%;font-size:32px;text-align:center;padding:12px;border:2px solid var(--g);border-radius:12px;margin-top:4px;font-family:inherit}
+.exp.tap{cursor:pointer;text-decoration:underline dotted}
+
 </style>
 </head>
 <body>
@@ -165,6 +168,14 @@ tr.pin.flash td{animation:pf 2.2s}
   <div class="seg" id="qAct"><button data-a="add" class="on">إضافة للعدّ</button><button data-a="set">تعيين العدّ</button></div>
   <input id="qVal" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="الكمية" dir="ltr">
   <div class="btns"><button id="qOk" class="primary">تأكيد ✓</button><button id="qCancel">إلغاء</button></div>
+</dialog>
+
+<dialog id="expDlg">
+  <h2 id="eItem" dir="auto"></h2>
+  <p id="eInfo" class="hint"></p>
+  <label>المتوقع (الكمية اللي المفروض تكون موجودة)</label>
+  <input id="eVal" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" dir="ltr" class="big">
+  <div class="btns"><button id="eOk" class="primary">حفظ ✓</button><button id="eCancel">إلغاء</button></div>
 </dialog>
 
 <dialog id="unknownDlg">
@@ -12772,7 +12783,7 @@ var qrcode = function() {
     var s = status(it);
     return '<tr data-sku="' + esc(it.sku) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' +
       '<td><div class="sku">' + esc(it.sku) + '</div><div class="nm">' + esc(it.name) + '</div></td>' +
-      '<td class="num">' + it.exp + '</td>' +
+      '<td class="num exp tap" data-act="editexp">' + it.exp + '</td>' +
       '<td class="num cnt tap" data-act="edit">' + it.cnt + '</td>' +
       '<td class="num"><span class="badge b-' + s.k + '">' + s.t + '</span></td>' +
       '<td><button class="plus" data-act="inc" aria-label="زيادة واحد">+1</button>' +
@@ -12829,6 +12840,8 @@ var qrcode = function() {
 
   // ---- table interactions
   $('rows').addEventListener('click', function (e) {
+    var ee = e.target.closest('td[data-act="editexp"]');
+    if (ee) { openExp(findItem(ee.closest('tr').getAttribute('data-sku'))); return; }
     var ed = e.target.closest('td[data-act="edit"]');
     if (ed) { openQty(findItem(ed.closest('tr').getAttribute('data-sku')), false); return; }
     var b = e.target.closest('button[data-act]'); if (!b) return;
@@ -13027,6 +13040,25 @@ var qrcode = function() {
   $('qVal').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); confirmQty(); } });
   $('qtyDlg').addEventListener('cancel', function (e) { e.preventDefault(); closeQty(); });
 
+  // ---- edit expected quantity by hand
+  var expItem = null;
+  function openExp(it) {
+    if (!it) return; expItem = it;
+    $('eItem').textContent = it.sku + ' · ' + it.name;
+    $('eInfo').textContent = 'المتوقع الحالي ' + it.exp + ' · المعدود ' + it.cnt;
+    $('eVal').value = String(it.exp);
+    $('expDlg').showModal(); setTimeout(function () { $('eVal').focus(); $('eVal').select(); }, 50);
+  }
+  function confirmExp() {
+    var v = $('eVal').value.trim();
+    if (!/^\d+$/.test(v)) { toast('اكتب رقم صحيح'); $('eVal').focus(); return; }
+    expItem.exp = parseInt(v, 10); expItem.expManual = true; save(); render(); $('expDlg').close();
+    toast('المتوقع ' + expItem.exp);
+  }
+  $('eOk').addEventListener('click', confirmExp);
+  $('eCancel').addEventListener('click', function () { $('expDlg').close(); });
+  $('eVal').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); confirmExp(); } });
+
   // ---- menu
   function open(id) { $(id).showModal(); }
   $('menuBtn').addEventListener('click', function () { open('menuDlg'); });
@@ -13064,6 +13096,8 @@ var qrcode = function() {
       seen[p[0]] = 1; items.push({ sku: p[0], name: p[1] || p[0], exp: parseInt(p[2], 10) || 0, cnt: 0 });
     });
     if (!items.length) { toast('مفيش أسطر صالحة'); return; }
+    var old = {}; state.items.forEach(function (o) { if (o.expManual) old[o.sku] = o.exp; });
+    items.forEach(function (n) { if (Object.prototype.hasOwnProperty.call(old, n.sku)) { n.exp = old[n.sku]; n.expManual = true; } });
     state = { sample: false, items: items }; pinned = null; save(); render(); $('importDlg').close(); toast('اتستورد ' + items.length + ' صنف');
   });
   $('mExport').addEventListener('click', function () {
