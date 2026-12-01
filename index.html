@@ -78,6 +78,19 @@ dialog input,dialog textarea{display:block;width:100%;margin-top:4px;padding:10p
 .badge{white-space:nowrap;min-width:0;font-size:12px;padding:3px 8px}
 td,th{padding-inline:4px}
 
+.modebar{display:flex;gap:6px;padding:8px 12px 0}
+.modebar button{flex:1;padding:9px 4px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:14px;color:var(--ink)}
+.modebar button.on{background:#e3f1ec;border-color:var(--g);color:var(--g);font-weight:700}
+.hint{color:var(--mut);font-size:13px;margin:6px 0}
+.menu button small{font-weight:400;opacity:.9}
+.seg{display:flex;gap:6px;margin:8px 0}
+.seg button{flex:1;padding:10px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:15px}
+.seg button.on{background:var(--g);color:#fff;border-color:var(--g)}
+#qVal{width:100%;font-size:32px;text-align:center;padding:12px;border:2px solid var(--g);border-radius:12px;margin-top:4px;font-family:inherit}
+#qOk{font-size:18px;font-weight:700}
+.cnt.tap{cursor:pointer;text-decoration:underline dotted}
+.menu button.primary{background:var(--g);color:#fff;border:0;padding:14px;font-size:16px}
+
 </style>
 </head>
 <body>
@@ -89,6 +102,10 @@ td,th{padding-inline:4px}
   <div class="sum" id="summary"></div>
 </header>
 
+<div class="modebar" id="modebar">
+  <button data-m="auto">⚡ عدّ تلقائي</button>
+  <button data-m="qty">🔢 مسح وكتابة الكمية</button>
+</div>
 <div class="tools">
   <input id="search" type="search" placeholder="ابحث بالـ SKU أو الاسم" autocomplete="off">
   <div class="tabs" id="tabs">
@@ -121,11 +138,29 @@ td,th{padding-inline:4px}
   <div class="frame"></div>
   <div class="scanTop">
     <button id="scanClose">إغلاق ✕</button>
+    <button id="modeToggle">الوضع</button>
     <button id="torchBtn" hidden>🔦</button>
   </div>
   <div class="scanMsg" id="scanMsg">وجّه الكاميرا على الملصق</div>
   <div class="scanLast" id="scanLast"></div>
 </section>
+
+<dialog id="modeDlg">
+  <h2>اختار طريقة العد</h2>
+  <div class="menu">
+    <button class="primary" data-pick="auto"><b>⚡ عدّ تلقائي</b><br><small>كل مسح = +1 على الصنف</small></button>
+    <button class="primary" data-pick="qty"><b>🔢 مسح وكتابة الكمية</b><br><small>تمسح الصنف وتكتب الكمية بنفسك</small></button>
+  </div>
+  <p class="hint">تقدر تغيّر الطريقة في أي وقت من أعلى الشاشة.</p>
+</dialog>
+
+<dialog id="qtyDlg">
+  <h2 id="qItem" dir="auto"></h2>
+  <p id="qInfo" class="hint"></p>
+  <div class="seg" id="qAct"><button data-a="add" class="on">إضافة للعدّ</button><button data-a="set">تعيين العدّ</button></div>
+  <input id="qVal" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="الكمية" dir="ltr">
+  <div class="btns"><button id="qOk" class="primary">تأكيد ✓</button><button id="qCancel">إلغاء</button></div>
+</dialog>
 
 <dialog id="unknownDlg">
   <form method="dialog" id="unknownForm">
@@ -12685,6 +12720,10 @@ var qrcode = function() {
     { sku: 'DEMO-3002', name: 'حزام جلد بني', exp: 10, cnt: 0 }
   ];
   var state = load();
+  var MODEKEY = 'stockapp.mode', ACTKEY = 'stockapp.qtyact';
+  var mode = null, qtyAct = 'add';
+  try { mode = localStorage.getItem(MODEKEY); qtyAct = localStorage.getItem(ACTKEY) || 'add'; } catch (e) {}
+  if (mode !== 'auto' && mode !== 'qty') mode = null;
   var filter = 'all', query = '';
   var $ = function (id) { return document.getElementById(id); };
 
@@ -12733,7 +12772,7 @@ var qrcode = function() {
       html += '<tr data-sku="' + esc(it.sku) + '"' + (it.sku === flashSku ? ' class="flash"' : '') + '>' +
         '<td><div class="sku">' + esc(it.sku) + '</div><div class="nm">' + esc(it.name) + '</div></td>' +
         '<td class="num">' + it.exp + '</td>' +
-        '<td class="num cnt">' + it.cnt + '</td>' +
+        '<td class="num cnt tap" data-act="edit">' + it.cnt + '</td>' +
         '<td class="num"><span class="badge b-' + s.k + '">' + s.t + '</span></td>' +
         '<td><button class="plus" data-act="inc" aria-label="زيادة واحد">+1</button>' +
         '<button class="minus" data-act="dec">−1</button></td></tr>';
@@ -12766,6 +12805,8 @@ var qrcode = function() {
 
   // ---- table interactions
   $('rows').addEventListener('click', function (e) {
+    var ed = e.target.closest('td[data-act="edit"]');
+    if (ed) { openQty(findItem(ed.closest('tr').getAttribute('data-sku')), false); return; }
     var b = e.target.closest('button[data-act]'); if (!b) return;
     var sku = b.closest('tr').getAttribute('data-sku');
     bump(sku, b.getAttribute('data-act') === 'inc' ? 1 : -1);
@@ -12800,6 +12841,7 @@ var qrcode = function() {
   var attemptNo = 0, SCENE_T = 22;
   var video = $('video'), work = $('work'), wctx = work.getContext('2d', { willReadFrequently: true });
 
+  var lastScanned = null, qtyItem = null, qtyFromScan = false;
   function setMsg(text, bad) { var m = $('scanMsg'); m.textContent = text; m.classList.toggle('bad', !!bad); }
   function frameFlash(cls) { var f = document.querySelector('.frame'); f.className = 'frame ' + cls; setTimeout(function () { f.className = 'frame'; }, 500); }
 
@@ -12810,6 +12852,10 @@ var qrcode = function() {
     if (!logic.hit(text, now)) return;           // same label still in view: ignore
     try { refThumb = grab(); } catch (e) {}
     var it = match(text);
+    if (it && mode === 'qty') {
+      beep('ok'); frameFlash('ok'); pendingUnknown = null; lastScanned = text;
+      openQty(it, true); return;
+    }
     if (it) {
       bump(it.sku, 1); beep('ok'); frameFlash('ok'); pendingUnknown = null;
       var s = status(it);
@@ -12911,6 +12957,50 @@ var qrcode = function() {
     $('scanLast').textContent = 'اتضاف ' + sku + ' وعدّ 1';
   });
 
+  // ---- modes
+  function setMode(m, silent) {
+    mode = m; try { localStorage.setItem(MODEKEY, m); } catch (e) {}
+    Array.prototype.forEach.call($('modebar').children, function (b) { b.classList.toggle('on', b.getAttribute('data-m') === m); });
+    $('modeToggle').textContent = m === 'auto' ? '⚡ تلقائي · غيّر' : '🔢 كمية · غيّر';
+    if (running) setMsg(m === 'auto' ? 'وجّه الكاميرا على الملصق (كل مسح +1)' : 'وجّه الكاميرا على الملصق ثم اكتب الكمية');
+    if (!silent) toast(m === 'auto' ? 'الوضع: عدّ تلقائي' : 'الوضع: مسح وكتابة الكمية');
+  }
+  $('modebar').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setMode(b.getAttribute('data-m')); });
+  $('modeToggle').addEventListener('click', function () { setMode(mode === 'auto' ? 'qty' : 'auto'); });
+  $('modeDlg').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-pick]'); if (!b) return;
+    setMode(b.getAttribute('data-pick'), true); $('modeDlg').close();
+  });
+  $('modeDlg').addEventListener('cancel', function (e) { e.preventDefault(); });
+
+  function setAct(a) { qtyAct = a; try { localStorage.setItem(ACTKEY, a); } catch (e) {} Array.prototype.forEach.call($('qAct').children, function (b) { b.classList.toggle('on', b.getAttribute('data-a') === a); }); }
+  $('qAct').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { setAct(b.getAttribute('data-a')); $('qVal').focus(); } });
+  function openQty(it, fromScan) {
+    if (!it) return;
+    qtyItem = it; qtyFromScan = fromScan; paused = true;
+    $('qItem').textContent = it.sku + ' · ' + it.name;
+    $('qInfo').textContent = 'المعدود الآن ' + it.cnt + ' · المتوقع ' + it.exp;
+    setAct(qtyAct); $('qVal').value = '';
+    $('qtyDlg').showModal(); setTimeout(function () { $('qVal').focus(); }, 50);
+  }
+  function closeQty() {
+    $('qtyDlg').close(); paused = false;
+    if (qtyFromScan && lastScanned) { try { logic.hit(lastScanned, performance.now()); refThumb = grab(); } catch (e) {} }
+  }
+  function confirmQty() {
+    var v = $('qVal').value.trim();
+    if (!/^\d+$/.test(v)) { toast('اكتب رقم صحيح'); $('qVal').focus(); return; }
+    var n = parseInt(v, 10), it = qtyItem;
+    it.cnt = qtyAct === 'set' ? n : it.cnt + n; save(); render(it.sku);
+    if (running) { $('scanLast').innerHTML = '<b dir="ltr">' + esc(it.sku) + '</b> ' + esc(it.name) + '<br>المعدود ' + it.cnt + ' من ' + it.exp + ' · ' + status(it).t; setMsg('تم. وجّه على الصنف اللي بعده'); }
+    else toast('المعدود ' + it.cnt);
+    closeQty();
+  }
+  $('qOk').addEventListener('click', confirmQty);
+  $('qCancel').addEventListener('click', closeQty);
+  $('qVal').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); confirmQty(); } });
+  $('qtyDlg').addEventListener('cancel', function (e) { e.preventDefault(); closeQty(); });
+
   // ---- menu
   function open(id) { $(id).showModal(); }
   $('menuBtn').addEventListener('click', function () { open('menuDlg'); });
@@ -12965,6 +13055,8 @@ var qrcode = function() {
   });
 
   render();
+  window.__setMode = setMode;
+  if (mode) setMode(mode, true); else { $('modeDlg').showModal(); }
   
 })();
 
